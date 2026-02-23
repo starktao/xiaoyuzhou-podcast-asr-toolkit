@@ -72,6 +72,23 @@ Main outputs:
 - `*_role_guess.json`
 - `*_dialogue.txt`
 
+## Model Recommendation
+
+For the diarization pipeline (`podcast_diarization_paraformer.py`), we tested two ASR models:
+
+- `paraformer-v2` (first tested)
+- `fun-asr` (second tested)
+
+Based on our experiments, **`fun-asr` performs better overall**, especially on speaker split consistency and transcript readability.
+This is why the script currently uses `fun-asr` as the default model.
+
+If you want to compare both models on your own audio, run:
+
+```bash
+python podcast_diarization_paraformer.py --audio-info "audio_info_<episode_id>.json" --model paraformer-v2
+python podcast_diarization_paraformer.py --audio-info "audio_info_<episode_id>.json" --model fun-asr
+```
+
 ### 3) (Optional) Review speaker-label errors with Qwen text model
 
 ```bash
@@ -100,4 +117,3 @@ python qwen_asr_filetrans.py --audio-info "audio_info_<episode_id>.json"
 ## License
 
 No license file is included yet. Add one before public distribution if needed.
-
