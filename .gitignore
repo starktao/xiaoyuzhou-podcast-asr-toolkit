@@ -2,14 +2,20 @@ __pycache__/
 *.pyc
 
 # Local outputs
-*.json
-*.txt
+backend_outputs/
+audio_info_*.json
+audio_*.m4a
+audio_*.mp3
+audio_*.wav
+episode_*_task.json
+episode_*_transcript.json
+episode_*_role_guess.json
+episode_*_dialogue.txt
+*_qwen_review.json
+*_qwen_review.txt
 *.srt
 *.vtt
 *.lrc
-*.m4a
-*.mp3
-*.wav
 
 # Keep docs and core code
 !README.md

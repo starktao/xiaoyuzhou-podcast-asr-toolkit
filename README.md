@@ -1,95 +1,115 @@
 # Xiaoyuzhou Podcast ASR Toolkit
 
-Python scripts for extracting audio from a Xiaoyuzhou episode page, running ASR, diarization, and optional post-review of speaker labels.
+Toolkit for extracting Xiaoyuzhou podcast audio, running ASR + diarization, and reviewing speaker labels.
 
 ## What this repo contains
 
 - `podcast_diarization_paraformer.py`
   - Main pipeline for long-form podcast transcription with speaker diarization.
-  - Uses DashScope ASR (`fun-asr` by default).
-  - Auto-guesses interviewer/interviewee from conversation patterns.
-  - Exports task status, raw transcript JSON, role mapping JSON, and dialogue text.
+  - Default model: `fun-asr`.
+  - Auto-guesses interviewer/interviewee from dialogue patterns.
+  - Outputs task status, transcript JSON, role-guess JSON, and dialogue text.
 
 - `podcast_diarization_paraformer_commented.py`
-  - Fully commented learning version of the same pipeline.
-  - Useful for understanding implementation details line by line.
+  - Fully commented learning version of the main pipeline.
 
 - `xiaoyuzhou_audio_info.py`
-  - Extracts episode metadata and public `audio_url` from Xiaoyuzhou episode pages.
-  - Optionally downloads the audio file locally.
+  - Extracts episode metadata and public `audio_url` from Xiaoyuzhou episode page.
+  - Optional audio download.
 
 - `qwen_asr_filetrans.py`
-  - Alternative ASR-only path using Qwen filetrans model.
-  - Best when you only need transcript text (no diarization/role assignment).
+  - ASR-only path using Qwen filetrans model.
 
 - `qwen_dialogue_reviewer.py`
-  - Optional post-check layer using Qwen text model.
-  - Reviews a dialogue file and reports likely speaker-label mistakes.
-  - Does **not** modify original files.
+  - Optional Qwen text-model review for speaker-label mistakes.
+  - Outputs suggestions only; does not modify source dialogue file.
+
+- `frontend-vue`
+  - Vue frontend with QkNote style.
+  - Supports URL input, API key validation, on-page dialogue display, and one-click copy.
 
 ## Requirements
 
 - Python 3.10+
-- A DashScope API key
-- Internet access to Xiaoyuzhou media links and DashScope API endpoints
+- Node.js 18+ (for frontend)
+- DashScope API key
+- Network access to Xiaoyuzhou media URL and DashScope API
 
-## Setup
+## One-click startup on Windows
 
-```bash
-pip install -U pip
+Use the root script:
+
+```bat
+start_windows.bat
 ```
 
-Set API key (recommended):
+What it does:
+
+- Checks `Python`/`Node.js`/`npm`
+- Creates `.venv` automatically (first run)
+- Installs backend deps from `backend/requirements.txt`
+- Installs frontend deps from `frontend-vue/package.json`
+- Starts backend on `http://127.0.0.1:8000`
+- Starts frontend on `http://127.0.0.1:5173`
+- Opens browser automatically
+
+To stop, close the two terminal windows named `Xiaoyuzhou Backend` and `Xiaoyuzhou Frontend`.
+
+## Backend API Service (for frontend)
+
+This project now includes a FastAPI backend in `backend/main.py` that directly reuses
+the logic from `podcast_diarization_paraformer.py` and defaults to the recommended model `fun-asr`.
+
+Install backend dependencies:
+
+```bash
+pip install -r backend/requirements.txt
+```
+
+Set API key (optional if frontend sends `api_key`):
 
 ```bash
 # PowerShell
 $env:DASHSCOPE_API_KEY="your_key_here"
 ```
 
-## Quick Start
+Run backend server:
 
-### 1) Extract audio URL from episode page
+```bash
+uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Main API endpoint:
+
+- `POST /api/podcast/process`
+- `GET /api/health`
+- `POST /api/auth/validate-key`
+
+## CLI Scripts Quick Start
+
+### 1) Extract audio URL
 
 ```bash
 python xiaoyuzhou_audio_info.py "https://www.xiaoyuzhoufm.com/episode/<episode_id>?s=<token>" --json
 ```
 
-This saves an `audio_info_<episode_id>.json` file by default.
-
-### 2) Run diarization + role guessing (main path)
+### 2) Run diarization pipeline
 
 ```bash
 python podcast_diarization_paraformer.py \
   --audio-info "audio_info_<episode_id>.json" \
-  --interviewer-name "鲁豫" \
-  --interviewee-name "詹青云"
+  --interviewer-name "Interviewer" \
+  --interviewee-name "Interviewee"
 ```
 
-Main outputs:
+Outputs:
 
 - `*_task.json`
 - `*_transcript.json`
 - `*_role_guess.json`
 - `*_dialogue.txt`
 
-## Model Recommendation
-
-For the diarization pipeline (`podcast_diarization_paraformer.py`), we tested two ASR models:
-
-- `paraformer-v2` (first tested)
-- `fun-asr` (second tested)
-
-Based on our experiments, **`fun-asr` performs better overall**, especially on speaker split consistency and transcript readability.
-This is why the script currently uses `fun-asr` as the default model.
-
-If you want to compare both models on your own audio, run:
-
-```bash
-python podcast_diarization_paraformer.py --audio-info "audio_info_<episode_id>.json" --model paraformer-v2
-python podcast_diarization_paraformer.py --audio-info "audio_info_<episode_id>.json" --model fun-asr
-```
-
-### 3) (Optional) Review speaker-label errors with Qwen text model
+### 3) Optional review pass
 
 ```bash
 python qwen_dialogue_reviewer.py \
@@ -97,23 +117,77 @@ python qwen_dialogue_reviewer.py \
   --model qwen-plus
 ```
 
-This generates:
-
-- `*_qwen_review.json`
-- `*_qwen_review.txt`
-
-### 4) (Optional) ASR-only path with Qwen filetrans
+### 4) Optional ASR-only path
 
 ```bash
 python qwen_asr_filetrans.py --audio-info "audio_info_<episode_id>.json"
 ```
 
-## Notes
+## Model Recommendation
 
-- Xiaoyuzhou page responses may expose audio metadata but not full subtitle text.
-- Diarization labels from ASR are usually generic (for example `speaker0`, `speaker1`); human names are inferred by heuristic rules.
-- Keep API keys out of source files. Use environment variables.
+For `podcast_diarization_paraformer.py`, two models were tested:
 
-## License
+- `paraformer-v2` (first tested)
+- `fun-asr` (second tested)
 
-No license file is included yet. Add one before public distribution if needed.
+In tested podcast cases, **`fun-asr` performed better overall** (especially speaker split consistency and transcript readability).  
+The script therefore defaults to `fun-asr`.
+
+Compare models manually:
+
+```bash
+python podcast_diarization_paraformer.py --audio-info "audio_info_<episode_id>.json" --model paraformer-v2
+python podcast_diarization_paraformer.py --audio-info "audio_info_<episode_id>.json" --model fun-asr
+```
+
+## Frontend (Vue)
+
+### Run
+
+```bash
+cd frontend-vue
+npm install
+npm run dev
+```
+
+Run backend (`uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload`) before using frontend submit.
+
+### Frontend features
+
+- Input Xiaoyuzhou episode URL
+- Input DashScope API key in page
+- Click "确认密钥" to validate API key first
+- Submit to backend API
+- Show transcript/dialogue result in page
+- Copy dialogue content
+
+### API expected by frontend
+
+- `POST /api/podcast/process`
+- `POST /api/auth/validate-key`
+
+Request body:
+
+```json
+{
+  "episode_url": "https://www.xiaoyuzhoufm.com/episode/...",
+  "api_key": "sk-..."
+}
+```
+
+Accepted response fields (any compatible subset):
+
+- `episode_id`
+- `episode_title`
+- `audio_url`
+- `task_id`
+- `task_status`
+- `transcript_text`
+- `dialogue_text`
+- `role_guess`
+
+## Security note
+
+- Keep API keys out of source files.
+- Prefer environment variables like `DASHSCOPE_API_KEY`.
+- Never commit cookies or personal access tokens.
