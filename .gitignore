@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+
+# Local outputs
+*.json
+*.txt
+*.srt
+*.vtt
+*.lrc
+*.m4a
+*.mp3
+*.wav
+
+# Keep docs and core code
+!README.md
+!*.py
+
+# Environment / secrets
+.env
+*.env
+
