@@ -5,10 +5,16 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 echo [1/7] Checking prerequisites...
-call :check_command node "Node.js"
-if errorlevel 1 goto :fail
-call :check_command npm "npm"
-if errorlevel 1 goto :fail
+where node >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] Node.js not found in PATH.
+  goto :fail
+)
+where npm >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] npm not found in PATH.
+  goto :fail
+)
 
 set "PYTHON_CMD="
 where py >nul 2>nul
@@ -32,12 +38,12 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 set "VENV_PY=%CD%\.venv\Scripts\python.exe"
-set "VENV_PIP=%CD%\.venv\Scripts\pip.exe"
+set "PROJECT_DIR=%CD%"
 
 echo [3/7] Installing backend dependencies...
-"%VENV_PIP%" install --upgrade pip
+"%VENV_PY%" -m pip install --upgrade pip
 if errorlevel 1 goto :fail
-"%VENV_PIP%" install -r backend\requirements.txt
+"%VENV_PY%" -m pip install -r backend\requirements.txt
 if errorlevel 1 goto :fail
 
 echo [4/7] Installing frontend dependencies...
@@ -50,10 +56,10 @@ if errorlevel 1 (
 popd
 
 echo [5/7] Starting backend service at http://127.0.0.1:8000 ...
-start "Xiaoyuzhou Backend" cmd /k "cd /d \"%~dp0\" && \"%VENV_PY%\" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload"
+start "Xiaoyuzhou Backend" /D "%PROJECT_DIR%" cmd /k ^""%VENV_PY%" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload^"
 
 echo [6/7] Starting frontend service at http://127.0.0.1:5173 ...
-start "Xiaoyuzhou Frontend" cmd /k "cd /d \"%~dp0frontend-vue\" && npm run dev"
+start "Xiaoyuzhou Frontend" /D "%PROJECT_DIR%\frontend-vue" cmd /k "npm run dev"
 
 echo [7/7] Opening browser...
 timeout /t 3 /nobreak >nul
@@ -63,14 +69,6 @@ echo.
 echo Done. Keep both service windows open while using the app.
 echo To stop services, close "Xiaoyuzhou Backend" and "Xiaoyuzhou Frontend" windows.
 goto :eof
-
-:check_command
-where %~1 >nul 2>nul
-if errorlevel 1 (
-  echo [ERROR] %~2 not found in PATH.
-  exit /b 1
-)
-exit /b 0
 
 :fail
 echo.

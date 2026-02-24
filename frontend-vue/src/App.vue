@@ -26,6 +26,22 @@ const isValidEpisodeUrl = computed(() => {
   return /^https?:\/\/(www\.)?xiaoyuzhoufm\.com\/episode\/[a-zA-Z0-9]+/i.test(value);
 });
 
+const pendingChecklist = computed(() => {
+  const items = [];
+  if (!isValidEpisodeUrl.value) {
+    items.push("填写有效的小宇宙单集 URL");
+  }
+  if (!form.apiKey.trim()) {
+    items.push("填写 DashScope API 密钥");
+  }
+  if (form.apiKey.trim() && !state.apiKeyConfirmed) {
+    items.push("点击“确认密钥”并校验通过");
+  }
+  return items;
+});
+
+const canSubmit = computed(() => pendingChecklist.value.length === 0);
+
 const asrPillClass = computed(() => {
   if (state.loading) return "is-running";
   if (!state.result) return "is-pending";
@@ -118,7 +134,7 @@ async function handleConfirmApiKey() {
 
     state.apiKeyConfirmed = true;
     state.confirmedRegion = data?.region || "cn";
-    state.apiKeyMessage = data?.message || "API 密钥校验通过。";
+    state.apiKeyMessage = "API 密钥校验通过。";
   } catch (error) {
     state.apiKeyConfirmed = false;
     state.error = error instanceof Error ? error.message : "API 密钥校验失败。";
@@ -131,16 +147,8 @@ async function handleSubmit() {
   state.error = "";
   state.copiedMessage = "";
 
-  if (!isValidEpisodeUrl.value) {
-    state.error = "请输入有效的小宇宙单集链接。";
-    return;
-  }
-  if (!form.apiKey.trim()) {
-    state.error = "请输入 DashScope API Key。";
-    return;
-  }
-  if (!state.apiKeyConfirmed) {
-    state.error = "请先点击“确认密钥”，校验通过后再开始处理。";
+  if (!canSubmit.value) {
+    state.error = `开始处理前请先完成：${pendingChecklist.value.join("；")}。`;
     return;
   }
 
@@ -222,7 +230,7 @@ async function handleSubmit() {
       <div class="button-row">
         <button
           class="qk-button"
-          :disabled="state.loading || !isValidEpisodeUrl || !state.apiKeyConfirmed"
+          :disabled="state.loading || !canSubmit"
           type="button"
           @click="handleSubmit"
         >
@@ -230,6 +238,9 @@ async function handleSubmit() {
         </button>
       </div>
 
+      <p v-if="!state.loading && pendingChecklist.length" class="qk-status">
+        开始处理前请先完成：{{ pendingChecklist.join("；") }}。
+      </p>
       <p v-if="state.error" class="error-text">{{ state.error }}</p>
       <p v-if="state.apiKeyMessage" class="ok-text">{{ state.apiKeyMessage }}</p>
       <p v-if="state.copiedMessage" class="ok-text">{{ state.copiedMessage }}</p>
@@ -252,7 +263,6 @@ async function handleSubmit() {
     <section class="qk-card">
       <div class="qk-section-title">
         <h2>对话文本</h2>
-        <span class="qk-status">接口：{{ endpoint }}</span>
       </div>
 
       <template v-if="state.result">
